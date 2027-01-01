@@ -46,6 +46,7 @@ input,select{width:100%;border:1px solid var(--line);background:var(--bg);paddin
 .f{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
 .err{color:var(--hot);margin-top:10px;font-weight:600}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#191b38;color:#fff;border:1px solid #575a78;padding:12px 18px;border-radius:8px;max-width:calc(100% - 32px)}
+#pk{position:fixed;inset:0;z-index:9;background:#000;color:#9a9a9a;display:grid;place-items:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#pk-in{transition:opacity .4s;padding:20px}#pk.off #pk-in{opacity:0;pointer-events:none}#pk-v{font-size:30px;font-weight:600;margin-bottom:28px}#d-gps #pk-u{background:#000;color:#9a9a9a;border:1px solid #555;min-height:84px;padding:0 26px;border-radius:42px;touch-action:none}#pk-u.h{background:#333;transition:background 2s}
 #d-gps{width:min(620px,100%);min-height:min(100dvh,720px);max-height:100dvh}#g-km{font-size:clamp(96px,30vw,150px);font-weight:800;line-height:.95;margin-top:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.g3 .big{display:block;font-size:34px}#g-map{display:block;width:100%;height:130px;background:var(--tint);border-radius:8px}#g-s{font-weight:600;min-height:26px;margin-top:8px}#d-gps .row button{flex:1;min-height:54px}
 details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:9px}li{margin-bottom:6px}
 [hidden]{display:none!important}
@@ -70,8 +71,9 @@ details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;
 <p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar plano</button></div></form></dialog>
 <dialog id="d-gps" aria-labelledby="gt"><h2 id="gt">Corrida com GPS</h2><p class="m" id="g-treino"></p><div id="g-km" class="big">0,00</div><p class="m">km</p>
 <div class="g3"><div><b class="big" id="g-t">0:00</b><span class="m">tempo</span></div><div><b class="big" id="g-p">–</b><span class="m">pace médio</span></div><div><b class="big" id="g-a">–</b><span class="m">pace agora</span></div></div>
-<svg id="g-map" viewBox="0 0 300 130" role="img" aria-label="Trajeto"></svg><p id="g-sp" class="m"></p><p id="g-s" role="status"></p>
-<div class="row"><button id="g-go" class="go">Começar</button><button id="g-end">Finalizar</button><button id="g-x" class="t">Descartar</button></div><p class="m" style="margin-top:10px">Mantenha esta tela aberta: o celular para de medir se ela for bloqueada ou se você trocar de app.</p></dialog>
+<svg id="g-map" viewBox="0 0 300 130" role="img" aria-label="Trajeto"></svg><p id="g-sp" class="m"></p><p id="g-s" role="status"></p><p id="g-gap" class="err"></p>
+<div class="row"><button id="g-go" class="go">Começar</button><button id="g-end">Finalizar</button><button id="g-x" class="t">Descartar</button></div><div class="row"><button id="g-pk" disabled>Modo bolso: tela preta e toques travados</button></div><p class="m" style="margin-top:10px">Mantenha esta tela aberta: o celular para de medir se ela for bloqueada ou se você trocar de app.</p>
+<div id="pk" hidden><div id="pk-in"><p id="pk-v"></p><button id="pk-u">Segure 2 segundos para destravar</button></div></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -190,11 +192,20 @@ function clearG(){G=null;try{localStorage.removeItem('corrida-gps')}catch{}gpsLa
 const gpsLabel=()=>$('b-gps').textContent=G?.ms?'Voltar à corrida em andamento':'Iniciar corrida com GPS';
 const say=t=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}catch{}};
 const spoken=s=>`${Math.floor(Math.round(s)/60)} minutos e ${Math.round(s)%60} segundos`;
-async function awake(){try{if(G?.on&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch{}}
-document.addEventListener('visibilitychange',()=>{if(SA)awake()});
+const noLock=()=>toast('O celular não deixou manter a tela ligada. Nos Ajustes, mude o Bloqueio Automático para Nunca durante a corrida.');
+async function awake(){if(!G?.on||document.visibilityState!=='visible')return;try{const l=await navigator.wakeLock.request('screen');if(G?.on)lock=l;else l.release()}catch{noLock()}}
+let hid=0;document.addEventListener('visibilitychange',()=>{if(!SA||!G?.on)return;if(document.hidden){hid=Date.now();saveG();return}
+const n=Math.round((Date.now()-hid)/1000);if(hid&&n>10){const m=`A gravação ficou parada por ${fmt(n)}. A distância desse trecho será estimada em linha reta.`;$('g-gap').textContent=m;say('Atenção. A gravação foi interrompida.')}hid=0;awake()});
+// Modo bolso: um toque mostra os números por 4 s; só segurar o botão por 2 s destrava
+let pkT=null,pkH=null;const pkShow=()=>{$('pk').classList.remove('off');clearTimeout(pkT);pkT=setTimeout(()=>$('pk').classList.add('off'),4000)};
+const pkFree=()=>{clearTimeout(pkH);pkH=null;$('pk-u').classList.remove('h')},pkClose=()=>{pkFree();clearTimeout(pkT);$('pk').hidden=true};
+$('g-pk').onclick=()=>{$('pk').hidden=false;gdraw();pkShow()};
+$('pk').addEventListener('pointerdown',e=>{const off=$('pk').classList.contains('off');pkShow();if(off||!e.target.closest('#pk-u'))return;clearTimeout(pkT);$('pk-u').classList.add('h');clearTimeout(pkH);pkH=setTimeout(()=>{pkClose();$('g-go').focus()},2000)});
+for(const t of['pointerup','pointercancel'])$('pk').addEventListener(t,()=>{if(pkH){pkFree();pkShow()}});
+for(const t of['contextmenu','touchmove','click'])$('pk').addEventListener(t,e=>{e.preventDefault();e.stopPropagation()},{passive:false});
 function gdraw(){if(!G)return;const t=el()/1000,km=G.m/1000;$('g-km').textContent=km.toFixed(2).replace('.',',');$('g-t').textContent=fmt(t);$('g-p').textContent=km>=.05?fmt(t/km):'–';
 const rc=(G.rc||[]).filter(x=>t-x[0]<=30),dd=rc.length>1?rc.at(-1)[1]-rc[0][1]:0;$('g-a').textContent=G.on&&dd>20&&t-rc.at(-1)[0]<10?fmt((rc.at(-1)[0]-rc[0][0])/dd*1000):'–';
-$('g-sp').textContent=G.sp.length?'Parciais: '+G.sp.map(x=>fmt(x)).join(', '):'';$('g-go').textContent=G.on?'Pausar':G.ms?'Continuar':'Começar';$('g-end').disabled=!G.ms&&!G.on;
+$('g-sp').textContent=G.sp.length?'Parciais: '+G.sp.map(x=>fmt(x)).join(', '):'';$('g-go').textContent=G.on?'Pausar':G.ms?'Continuar':'Começar';$('g-end').disabled=!G.ms&&!G.on;$('g-pk').disabled=!G.on;if(!$('pk').hidden)$('pk-v').textContent=km.toFixed(2).replace('.',',')+' km em '+fmt(t);
 const q=G.path.filter(Boolean);if(q.length>1){const c=Math.cos(q[0][0]*Math.PI/180),X=q.map(a=>a[1]*c),Y=q.map(a=>-a[0]),x0=Math.min(...X),y0=Math.min(...Y),w=Math.max(...X)-x0,h=Math.max(...Y)-y0,z=Math.min(276/(w||1e-9),106/(h||1e-9)),f=a=>((a[1]*c-x0)*z+(300-w*z)/2).toFixed(1)+' '+((-a[0]-y0)*z+(130-h*z)/2).toFixed(1);
 let pen='M';const d=G.path.map(a=>{if(!a){pen='M';return''}const o=pen+f(a);pen='L';return o}).join(''),[cx,cy]=f(q.at(-1)).split(' ');$('g-map').innerHTML=`<path d="${d}" fill="none" stroke="var(--hill)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--hot)"/>`}else $('g-map').innerHTML=''}
 function fix(o){const c=o.coords,p={la:c.latitude,lo:c.longitude,t:o.timestamp/1000},t=el()/1000;if(c.accuracy>30){$('g-s').textContent=`Sinal fraco (precisão de ${Math.round(c.accuracy)} m). Procure céu aberto.`;return}
@@ -207,7 +218,7 @@ function listen(){if(watch!==null)return;if(!navigator.geolocation){$('g-s').tex
 $('g-s').textContent='Procurando sinal de GPS…';watch=navigator.geolocation.watchPosition(fix,e=>{$('g-s').textContent=e.code===1?'Localização bloqueada. Permita o acesso nas configurações do navegador e abra de novo.':'Sem sinal de GPS. Procure céu aberto.';if(e.code===1)deaf()},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
 function deaf(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null}
 function pause(){if(G?.on){G.ms=el();G.on=null}last=null;if(G?.path.length&&G.path.at(-1))G.path.push(null);if(G)G.rc=[];clearInterval(tick);lock?.release().catch(()=>{});lock=null;if(G?.ms)saveG()}
-function openG(){G||=newG();armX=false;$('g-x').textContent=G.ms?'Descartar':'Fechar';const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));$('g-treino').textContent=it?`Treino de hoje: ${T[it.tipo]}, ${k(it.km)} km. ${it.txt}`:'Sem treino marcado para hoje.';if(!$('d-gps').open)$('d-gps').showModal();gdraw();listen()}
+function openG(){G||=newG();armX=false;$('g-gap').textContent='';$('g-x').textContent=G.ms?'Descartar':'Fechar';const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));$('g-treino').textContent=it?`Treino de hoje: ${T[it.tipo]}, ${k(it.km)} km. ${it.txt}`:'Sem treino marcado para hoje.';if(!$('d-gps').open)$('d-gps').showModal();gdraw();listen()}
 $('b-gps').hidden=!SA;if(SA)$('b-log').classList.remove('go');
 $('b-gps').onclick=openG;
 $('g-go').onclick=()=>{if(G.on)pause();else{if(watch===null){listen();if(watch===null)return}say(G.ms?'Continuando':'Corrida iniciada');G.on=Date.now();last=null;tick=setInterval(()=>{gdraw();if(Date.now()%5000<1000)saveG()},1000);awake();$('g-x').textContent='Descartar'}armX=false;gdraw()};
