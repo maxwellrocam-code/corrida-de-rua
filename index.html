@@ -64,11 +64,11 @@ details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;
 <div><label for="l-d">Data</label><input id="l-d" type="date" required></div><div><label for="l-tipo">Tipo</label><select id="l-tipo"></select></div></div>
 <label for="l-e">Esforço</label><select id="l-e"><option value="1">Muito leve</option><option value="2">Leve, dava para conversar</option><option value="3">Moderado</option><option value="4">Forte</option><option value="5">Máximo</option></select>
 <label for="l-n">Anotação</label><input id="l-n" maxlength="200"><p class="m" id="lp" style="margin-top:10px"></p><p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar corrida</button></div></form></dialog>
-<dialog id="d-plan" aria-labelledby="pt"><form id="form-plan"><h2 id="pt">Ajustar plano</h2><div class="f">
+<dialog id="d-plan" aria-labelledby="pt"><form id="form-plan"><h2 id="pt">Ajustar plano</h2><label for="p-cod">Código do plano (opcional)</label><input id="p-cod" autocomplete="off" autocapitalize="off" placeholder="Cole aqui para preencher tudo"><p class="m" id="p-msg" role="status"></p><div class="f">
 <div><label for="p-base">Km por semana hoje</label><input id="p-base" inputmode="decimal" required></div><div><label for="p-long">Maior corrida recente (km)</label><input id="p-long" inputmode="decimal" required></div>
 <div><label for="p-td">Último teste (km)</label><input id="p-td" inputmode="decimal" required></div><div><label for="p-tt">Tempo do teste</label><input id="p-tt" placeholder="32:00" required></div>
 <div><label for="p-goal">Objetivo</label><select id="p-goal"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Meia maratona</option><option value="42.2">Maratona</option></select></div><div><label for="p-days">Treinos por semana</label><select id="p-days"><option>3</option><option>4</option><option>5</option></select></div>
-<div><label for="p-weeks">Duração (semanas)</label><input id="p-weeks" type="number" min="6" max="24" required></div><div><label for="p-start">Começa na semana de</label><input id="p-start" type="date" required></div></div>
+<div><label for="p-weeks">Duração (semanas)</label><input id="p-weeks" type="number" min="6" max="24" required></div><div><label for="p-start">Começa em</label><input id="p-start" type="date" required></div></div>
 <label for="p-warm">Aquecimento nos treinos fortes (km, opcional)</label><input id="p-warm" inputmode="decimal" placeholder="Automático"><p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar plano</button></div></form></dialog>
 <dialog id="d-gps" aria-labelledby="gt"><h2 id="gt">Corrida com GPS</h2><p class="m" id="g-treino"></p>
 <div id="g-alvo"><label for="g-tg">Pace alvo</label><select id="g-tg"><option value="treino">Treino de hoje, etapa por etapa</option><option value="leve">Corrida leve</option><option value="ritmo">Ritmo forte</option><option value="meu">Escolher o meu pace</option><option value="off">Sem alvo</option></select><div id="g-mb" hidden><label for="g-mp">Meu pace por km</label><input id="g-mp" placeholder="6:00" maxlength="5"></div></div>
@@ -105,6 +105,8 @@ const e=Math.max(2,half((rest-forte.reduce((a,x)=>a+(x?.km||0),0))/(slots.length
 slots.forEach((d,i)=>{const it={date:add(mon,d),d};if(!forte[i])Object.assign(it,{tipo:'leve',km:e,st:[[0,e,z.leve]],txt:`Solto, a ${pz(z.leve)} por km. Você deve conseguir conversar.`});
 else Object.assign(it,forte[i]);items.push(it)});
 items.push(last?{date:add(mon,6),d:6,tipo:'teste',km:p.goal,st:[[0,p.goal]],txt:'Dia do objetivo. Comece um pouco mais lento e acelere na segunda metade.'}:{date:add(mon,6),d:6,tipo:'longo',km:lg,st:[[0,lg,z.leve]],txt:`Constante, a ${pz(z.leve)} por km. Termine com fôlego sobrando.`});
+// Começo no meio da semana: só os treinos a partir da data, com uma rodagem curta se não sobrar nenhuma
+if(!w&&p.from>mon){const f=items.filter(i=>i.date>=p.from);if(!f.some(i=>i.tipo==='leve'||i.date===p.from)){const km=Math.min(4,e);f.unshift({date:p.from,d:diff(p.from,mon),tipo:'leve',km,st:[[0,km,z.leve]],txt:`Solto, a ${pz(z.leve)} por km. Você deve conseguir conversar.`})}items.splice(0,items.length,...f)}
 out.push({mon,cut:cut||pre||last,last,items,km:items.reduce((a,x)=>a+x.km,0)})}return{weeks:out,maxLong}}
 const EX={base:12,long:5,td:5,tt:1920,goal:10,days:3,weeks:12,start:monday(hoje())};
 let db=null,uid=null,prof=null,runs=[],ready=false,plan,sel=null,edit=null,ref=null,armed=null,tt,busy=false,split=null,fromGps=false,save2=null;
@@ -141,20 +143,23 @@ $('l-tipo').innerHTML=Object.entries(T).map(([a,b])=>`<option value="${a}">${b}<
 const LF=['km','t','d','tipo','e','n'],PF=['base','long','td','tt','goal','days','weeks','start','warm'],err=(f,m)=>$('form-'+f).querySelector('.err').textContent=m;
 const calc=()=>{const a=num($('l-km').value),b=sec($('l-t').value);$('lp').textContent=a>0&&b>0?`Pace: ${fmt(b/a)} por km`:''};
 function openLog(o){for(const f of LF)$('l-'+f).value=o[f]??'';err('log','');$('lt').textContent=edit?'Editar corrida':'Registrar corrida';calc();$('l-gpx').value='';$('d-log').showModal()}
-function openPlan(o){for(const f of PF)$('p-'+f).value=o[f]??'';err('plan','');$('d-plan').showModal()}
+function openPlan(o){for(const f of PF)$('p-'+f).value=(f==='start'&&o.from)||(o[f]??'');$('p-cod').value='';$('p-msg').textContent='';err('plan','');$('d-plan').showModal()}
 const logNew=it=>{edit=null;split=null;fromGps=false;ref=it?.date||null;openLog({km:it?k(it.km):'',d:it&&it.date<=hoje()?it.date:hoje(),tipo:it?.tipo||'leve',e:it&&it.tipo!=='leve'&&it.tipo!=='longo'?4:2})};
 $('b-log').onclick=()=>{const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));logNew(it)};
 $('b-plan').onclick=()=>{const p=P();openPlan({...p,base:k(p.base),long:k(p.long),td:k(p.td),tt:fmt(p.tt),warm:p.warm?k(p.warm):''})};
 $('prev').onclick=()=>{sel--;draw()};$('nextw').onclick=()=>{sel++;draw()};
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('form-log').addEventListener('input',calc);
+// Código no formato: meta=21.1 dias=3 semanas=16 base=20 longo=7 teste=7 tempo=35:00 aquecimento=2 inicio=2027-01-02
+$('p-cod').addEventListener('input',e=>{const N={meta:'goal',dias:'days',semanas:'weeks',base:'base',longo:'long',teste:'td',tempo:'tt',aquecimento:'warm',inicio:'start'};let n=0;for(const[,a,v]of e.target.value.toLowerCase().matchAll(/([a-z]+)\s*=\s*([\d.,:-]+)/g))if(N[a]){const f=$('p-'+N[a]),x=['base','long','td','warm'].includes(N[a])?v.replace('.',','):v;f.value=x;if(f.value===x)n++}
+$('p-msg').textContent=n?`${n} campos preenchidos. Confira e toque em Salvar plano.`:e.target.value.trim()?'Não reconheci este código. Copie a linha inteira.':''});
 const path=i=>'data/users/'+uid+'/'+i;
 async function save(f,fn){if(busy)return;if(!ready)return err(f,'Ainda carregando seus dados. Tente de novo em instantes.');busy=true;try{await fn();$('d-'+f).close();draw()}catch(x){console.error(x);err(f,'Não foi possível salvar. Verifique sua conexão e tente de novo.')}finally{busy=false}}
 $('form-log').addEventListener('submit',e=>{e.preventDefault();const km=num($('l-km').value),s=sec($('l-t').value),d=$('l-d').value;
 if(!(km>0&&km<=200))return err('log','Informe a distância em km.');if(!(s>0))return err('log','Informe o tempo como 32:10 ou 1:05:00.');if(s/km<150||s/km>1200)return err('log',`Isso dá ${fmt(s/km)} por km. Confira a distância e o tempo.`);if(!d||d>hoje())return err('log','Escolha uma data até hoje.');
 const old=runs.find(r=>r.id===edit),r={km,s,d,tipo:$('l-tipo').value,e:+$('l-e').value,n:$('l-n').value.trim(),ref:old?old.ref??null:ref,at:old?.at||Date.now(),sp:split||old?.sp||null},id=edit||'r-'+crypto.randomUUID();
 save('log',async()=>{if(db)await db.doc(path(id)).set(r);runs=[...runs.filter(x=>x.id!==id),{...r,id}];if(fromGps)clearG();toast(r.tipo==='teste'?'Teste salvo. Seus paces usam o teste mais recente.':'Corrida salva.')})});
-$('form-plan').addEventListener('submit',e=>{e.preventDefault();const p={base:num($('p-base').value),long:num($('p-long').value),td:num($('p-td').value),tt:sec($('p-tt').value),goal:+$('p-goal').value,days:+$('p-days').value,weeks:Math.round(+$('p-weeks').value),start:$('p-start').value&&monday($('p-start').value),warm:$('p-warm').value.trim()?num($('p-warm').value):null};
+$('form-plan').addEventListener('submit',e=>{e.preventDefault();const p={base:num($('p-base').value),long:num($('p-long').value),td:num($('p-td').value),tt:sec($('p-tt').value),goal:+$('p-goal').value,days:+$('p-days').value,weeks:Math.round(+$('p-weeks').value),start:$('p-start').value&&monday($('p-start').value),from:$('p-start').value,warm:$('p-warm').value.trim()?num($('p-warm').value):null};
 if(p.warm!==null&&!(p.warm>=.3&&p.warm<=5))return err('plan','O aquecimento precisa ter de 0,3 a 5 km, ou ficar vazio.');
 if(!(p.base>=5&&p.base<=200))return err('plan','Km por semana precisa ficar entre 5 e 200.');if(!(p.long>=1&&p.long<=60))return err('plan','Confira a maior corrida recente.');if(!(p.td>=1.5&&p.td<=50))return err('plan','O teste precisa ter de 1,5 a 50 km.');const q=p.tt/p.td;if(!(q>=150&&q<=900))return err('plan','Confira o tempo do teste, por exemplo 32:00.');if(!(p.weeks>=6&&p.weeks<=24)||!p.start)return err('plan','Confira a duração e a data de início.');
 const o=P();p.saved=prof&&o.td===p.td&&o.tt===p.tt?o.saved||'':prof?hoje():'';
