@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Corrida de rua</title>
+<meta name="claude:search" content="Aplicativo de corrida de rua para aumentar a quilometragem e melhorar o pace. Monta um plano semanal com rodagem leve, tiros, ritmo e longão, calcula os paces a partir de um teste e registra corridas à mão ou por arquivo GPX, com parciais por km e gráficos, e baixa treinos em arquivo para relógio Garmin de km e pace. Visual de manhã ensolarada, com o plano desenhado como uma subida. Também: planilha de treino, 5 km, 10 km, meia maratona, diário de corrida.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11142e);--ink:light-dark(#191b38,#f1f2ff);--soft:light-dark(#575a78,#b0b4d6);--line:light-dark(#cfd1e2,#3a3f6d);--sky:light-dark(#ffd23f,#1e2456);--hill:light-dark(#2546d8,#3d5cf0);--hot:light-dark(#e63d22,#ff7a5c);--tint:light-dark(#fff3c9,#232957);--sun:light-dark(#fff3b8,#e9ecff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,Arial,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+h1,h2,h3,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h1{font-size:30px;font-weight:800}h2{font-size:34px;font-weight:800}h3{font-size:24px;font-weight:700}
+p{margin:0}.m{color:var(--soft);font-size:15px}
+header{background:var(--sky)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px}
+#next{padding-block:10px 4px}#next .big{font-size:clamp(40px,8vw,68px);font-weight:800;margin:2px 0 6px}#next p{max-width:62ch}
+#hill{display:block;width:100%;height:270px}
+#hill text{font:600 13px Barlow,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:8px 16px;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.go{background:light-dark(#191b38,#fff);color:light-dark(#fff,#191b38);border-color:transparent}
+.t{border-color:transparent;background:none;padding-inline:8px;color:light-dark(#2546d8,#a9b8ff)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;padding-block:26px}
+#stats .big{font-size:42px;font-weight:800}
+.band{padding-block:34px}.tint{background:var(--tint)}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.head .row{margin:0}
+#note:not(:empty){padding-block:12px 0}
+.w{display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.w .big,.r .big{white-space:nowrap;font-size:30px;font-weight:800}
+.acts{display:flex;flex-wrap:wrap;gap:4px}.done h3{text-decoration:line-through;text-decoration-thickness:2px}
+.z{display:grid;grid-template-columns:150px minmax(0,1fr) 130px;gap:12px;align-items:center;padding:9px 0}
+.z i{display:block;height:26px;border-radius:4px;background:var(--hill)}.z b{text-align:right}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+#pace{display:block;width:100%;height:230px}#pace text{font:600 13px Barlow,Arial,sans-serif;fill:var(--ink)}
+.r{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#warn{margin-top:12px;border-radius:8px;background:var(--tint);padding:12px 14px}
+dialog{width:min(520px,calc(100% - 24px));max-height:92dvh;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px}
+dialog::backdrop{background:#0009}
+label{display:block;font-weight:600;margin-top:12px}
+input,select{width:100%;border:1px solid var(--line);background:var(--bg);padding:8px 11px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
+.err{color:var(--hot);margin-top:10px;font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#191b38;color:#fff;border:1px solid #575a78;padding:12px 18px;border-radius:8px;max-width:calc(100% - 32px)}
+#d-gps{width:min(620px,100%);min-height:min(100dvh,720px);max-height:100dvh}#g-km{font-size:clamp(96px,30vw,150px);font-weight:800;line-height:.95;margin-top:10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.g3 .big{display:block;font-size:34px}#g-map{display:block;width:100%;height:130px;background:var(--tint);border-radius:8px}#g-s{font-weight:600;min-height:26px;margin-top:8px}#d-gps .row button{flex:1;min-height:54px}
+details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;font-weight:600;min-height:44px;padding-block:9px}li{margin-bottom:6px}
+[hidden]{display:none!important}
+@media(max-width:680px){.r{grid-template-columns:78px minmax(0,1fr)}.r>:last-child{grid-column:2;margin-left:-8px}#stats{grid-template-columns:1fr 1fr}.two{grid-template-columns:minmax(0,1fr)}.w{grid-template-columns:82px minmax(0,1fr)}.w .acts{grid-column:2}.z{grid-template-columns:88px minmax(0,1fr) 104px}}
+</style></head><body>
+<header><div class="in"><div class="top"><h1>Corrida de rua</h1><button id="b-plan">Ajustar plano</button></div>
+<div id="next"></div><div class="row"><button class="go" id="b-gps" hidden>Iniciar corrida com GPS</button><button class="go" id="b-log">Registrar corrida</button></div></div><svg id="hill" role="img"></svg></header>
+<main><div class="in"><p id="note" class="m" role="status">Carregando seus treinos…</p><p id="warn" hidden></p><div id="stats"></div></div>
+<section class="band tint"><div class="in"><div class="head"><h2 id="wt"></h2><div class="row"><button id="prev">Anterior</button><button id="nextw">Próxima</button><button id="b-fit" hidden>Baixar semana para Garmin</button></div></div><div id="week"></div><details id="garmin" hidden><summary>Como passar os treinos para o Garmin</summary><ol><li>Em um computador, baixe a semana no botão acima e descompacte o arquivo ZIP.</li><li>Ligue o relógio ao computador pelo cabo USB e abra a pasta GARMIN.</li><li>Copie os arquivos .fit para a pasta NewFiles.</li><li>Ejete o relógio. Nele, aperte START, escolha Corrida e abra Opções, Treino, Exercícios.</li></ol><p>Depois de correr, abra a atividade no site Garmin Connect, exporte como GPX e importe em Registrar corrida.</p></details></div></section>
+<section class="band"><div class="in two"><div><h2>Seus paces de treino</h2><p class="m" id="zn"></p><div id="zones"></div></div><div><h2>Evolução do pace</h2><p class="m">Minutos por km em cada corrida; quanto mais alto, mais rápido.</p><svg id="pace" role="img" aria-label="Gráfico do pace das corridas"></svg></div></div></section>
+<section class="band tint"><div class="in"><div class="head"><h2>Corridas registradas</h2></div><div id="runs"></div><p class="m" style="margin-top:18px">Dor que altera a passada, tontura ou dor no peito: pare e procure um médico. Se estava parado há muito tempo, faça uma avaliação antes de começar.</p></div></section></main>
+<dialog id="d-log" aria-labelledby="lt"><form id="form-log"><h2 id="lt">Registrar corrida</h2><label for="l-gpx">Importar arquivo GPX do relógio ou app (opcional)</label><input id="l-gpx" type="file" accept=".gpx,application/gpx+xml"><div class="f">
+<div><label for="l-km">Distância (km)</label><input id="l-km" inputmode="decimal" placeholder="5,2" required></div><div><label for="l-t">Tempo (min:seg)</label><input id="l-t" placeholder="32:10 ou 1:05:00" required></div>
+<div><label for="l-d">Data</label><input id="l-d" type="date" required></div><div><label for="l-tipo">Tipo</label><select id="l-tipo"></select></div></div>
+<label for="l-e">Esforço</label><select id="l-e"><option value="1">Muito leve</option><option value="2">Leve, dava para conversar</option><option value="3">Moderado</option><option value="4">Forte</option><option value="5">Máximo</option></select>
+<label for="l-n">Anotação</label><input id="l-n" maxlength="200"><p class="m" id="lp" style="margin-top:10px"></p><p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar corrida</button></div></form></dialog>
+<dialog id="d-plan" aria-labelledby="pt"><form id="form-plan"><h2 id="pt">Ajustar plano</h2><div class="f">
+<div><label for="p-base">Km por semana hoje</label><input id="p-base" inputmode="decimal" required></div><div><label for="p-long">Maior corrida recente (km)</label><input id="p-long" inputmode="decimal" required></div>
+<div><label for="p-td">Último teste (km)</label><input id="p-td" inputmode="decimal" required></div><div><label for="p-tt">Tempo do teste</label><input id="p-tt" placeholder="32:00" required></div>
+<div><label for="p-goal">Objetivo</label><select id="p-goal"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Meia maratona</option><option value="42.2">Maratona</option></select></div><div><label for="p-days">Treinos por semana</label><select id="p-days"><option>3</option><option>4</option><option>5</option></select></div>
+<div><label for="p-weeks">Duração (semanas)</label><input id="p-weeks" type="number" min="6" max="24" required></div><div><label for="p-start">Começa na semana de</label><input id="p-start" type="date" required></div></div>
+<p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar plano</button></div></form></dialog>
+<dialog id="d-gps" aria-labelledby="gt"><h2 id="gt">Corrida com GPS</h2><p class="m" id="g-treino"></p><div id="g-km" class="big">0,00</div><p class="m">km</p>
+<div class="g3"><div><b class="big" id="g-t">0:00</b><span class="m">tempo</span></div><div><b class="big" id="g-p">–</b><span class="m">pace médio</span></div><div><b class="big" id="g-a">–</b><span class="m">pace agora</span></div></div>
+<svg id="g-map" viewBox="0 0 300 130" role="img" aria-label="Trajeto"></svg><p id="g-sp" class="m"></p><p id="g-s" role="status"></p>
+<div class="row"><button id="g-go" class="go">Começar</button><button id="g-end">Finalizar</button><button id="g-x" class="t">Descartar</button></div><p class="m" style="margin-top:10px">Mantenha esta tela aberta: o celular para de medir se ela for bloqueada ou se você trocar de app.</p></dialog>
+<div id="toast" role="status" hidden></div>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const T={leve:'Rodagem leve',tiros:'Tiros',ritmo:'Ritmo',longo:'Longão',teste:'Teste ou prova'},DIA=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),loc=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=loc(s);d.setDate(d.getDate()+n);return iso(d)},monday=s=>add(s,-((loc(s).getDay()+6)%7)),diff=(a,b)=>Math.round((loc(a)-loc(b))/864e5),hoje=()=>iso(new Date());
+const num=s=>{const n=parseFloat(String(s).replace(',','.'));return isFinite(n)?n:NaN},k=n=>(Math.round(n*10)/10).toLocaleString('pt-BR'),half=n=>Math.round(n*2)/2,sh=s=>loc(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+const sec=s=>{s=String(s).trim();if(!/^\d+(:[0-5]?\d){0,2}$/.test(s))return NaN;const a=s.split(':').map(Number);return a.length===1?a[0]*60:a.reduce((x,y)=>x*60+y,0)};
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+// Fórmulas de Daniels e Gilbert: capacidade a partir de um teste e pace para cada intensidade
+const vdot=(km,s)=>{const t=s/60,v=km*1000/t;return(-4.6+.182258*v+.000104*v*v)/(.8+.1894393*Math.exp(-.012778*t)+.2989558*Math.exp(-.1932605*t))};
+const paceAt=(vd,f)=>{const c=-4.6-vd*f,v=(-.182258+Math.sqrt(.182258**2-4*.000104*c))/(2*.000104);return 60000/v};
+const zonesOf=(km,s)=>{const v=vdot(km,s);return{leve:[paceAt(v,.72),paceAt(v,.62)],ritmo:[paceAt(v,.88),paceAt(v,.84)],tiros:[paceAt(v,1),paceAt(v,.96)]}};
+const pz=z=>fmt(z[0])+' a '+fmt(z[1]);
+function build(p,z){const cap={5:40,10:55,21.1:70,42.2:90}[p.goal],lcap={5:12,10:18,21.1:20,42.2:32}[p.goal],share=p.days===3?.45:p.days===4?.38:.33;let peak=p.base,lp=p.long,maxLong=0;const out=[];
+for(let w=0;w<p.weeks;w++){const last=w===p.weeks-1,pre=w===p.weeks-2&&p.goal>20,cut=w%4===3;let km;
+if(last)km=peak*.55;else if(pre)km=peak*.75;else if(cut)km=peak*.8;else{if(w)peak=Math.min(Math.max(cap,p.base),peak*1.08);km=peak}
+let lg=Math.max(2,half(Math.min(km*share,lcap,lp*1.1)));if(!last){if(!cut&&!pre)lp=Math.max(lp,lg);maxLong=Math.max(maxLong,lg)}
+const rest=last?km:Math.max(2,km-lg),mon=add(p.start,w*7),items=[],slots={3:[1,3],4:[1,3,5],5:[1,2,3,5]}[p.days],two=p.days===5&&p.base>=30;
+const q=Math.max(2,half(Math.min(rest/(p.days-1)*1.15,12))),nq=two?2:1,e=Math.max(2,half((rest-q*nq)/(slots.length-nq)));
+slots.forEach((d,i)=>{const it={date:add(mon,d),d},isQ=i===0||(two&&d===3);if(!isQ)Object.assign(it,{tipo:'leve',km:e,st:[[0,e,z.leve]],txt:`Solto, a ${pz(z.leve)} por km. Você deve conseguir conversar.`});
+else if((w+(i?1:0))%2===0){const m=[400,800,1000][Math.min(2,Math.floor(w/p.weeks*3))]*(q<4?.5:1),rec=m<500?200:400,n=Math.max(2,Math.round(q*550/(m+rec))),warm=Math.max(.3,(q-n*(m+rec)/1000)/2);Object.assign(it,{tipo:'tiros',km:q,st:[[2,warm],[0,m/1000,z.tiros],[1,rec/1000],{rep:n,from:1},[3,warm]],txt:`${n} × ${m} m a ${pz(z.tiros)} por km, com ${rec} m de trote entre eles. Aqueça e solte ${k(warm)} km cada.`})}
+else{const t=half(q*.5);Object.assign(it,{tipo:'ritmo',km:q,st:[[2,(q-t)/2],[0,t,z.ritmo],[3,(q-t)/2]],txt:`${k(t)} km a ${pz(z.ritmo)} por km, forte e controlado. Aqueça e solte ${k((q-t)/2)} km cada.`})}items.push(it)});
+items.push(last?{date:add(mon,6),d:6,tipo:'teste',km:p.goal,st:[[0,p.goal]],txt:'Dia do objetivo. Comece um pouco mais lento e acelere na segunda metade.'}:{date:add(mon,6),d:6,tipo:'longo',km:lg,st:[[0,lg,z.leve]],txt:`Constante, a ${pz(z.leve)} por km. Termine com fôlego sobrando.`});
+out.push({mon,cut:cut||pre||last,last,items,km:items.reduce((a,x)=>a+x.km,0)})}return{weeks:out,maxLong}}
+const EX={base:12,long:5,td:5,tt:1920,goal:10,days:3,weeks:12,start:monday(hoje())};
+let db=null,uid=null,prof=null,runs=[],ready=false,plan,sel=null,edit=null,ref=null,armed=null,tt,busy=false,split=null,fromGps=false,save2=null;
+const SA=self===top&&!window.claude,ls={get(a){try{return JSON.parse(localStorage.getItem(a))}catch{return null}},set(a,v){localStorage.setItem(a,JSON.stringify(v))}};
+const P=()=>prof||EX,toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,4000)};
+const testNow=()=>{const p=P(),r=runs.filter(r=>r.tipo==='teste'&&r.km>=1.5&&r.d>=(p.saved||'')).sort((a,b)=>b.d.localeCompare(a.d))[0];return r?{km:r.km,s:r.s,d:r.d}:{km:p.td,s:p.tt}};
+const kmIn=mon=>runs.filter(r=>r.d>=mon&&r.d<add(mon,7)).reduce((a,r)=>a+r.km,0);
+const doneOf=it=>runs.find(r=>r.ref===it.date);
+function hill(){const s=$('hill'),W=s.clientWidth||700,H=270,n=plan.weeks.length,mx=Math.max(...plan.weeks.map((w,i)=>Math.max(w.km,kmIn(w.mon)))),g=Math.max(16,(W-1240)/2+Math.min(50,W*.04)),x=i=>g+22+(W-2*g-44)*i/(n-1),y=v=>H-24-(v/mx)*150,cur=Math.floor(diff(hoje(),P().start)/7),c=Math.max(0,Math.min(n-1,cur));
+const pts=plan.weeks.map((w,i)=>[x(i),y(w.km)]);let d=`M0 ${H}V${pts[0][1]}L${pts[0][0]} ${pts[0][1]}`;for(let i=1;i<n;i++){const m=(pts[i-1][0]+pts[i][0])/2;d+=`C${m} ${pts[i-1][1]} ${m} ${pts[i][1]} ${pts[i]}`}d+=`L${W} ${pts[n-1][1]}V${H}Z`;
+const step=Math.ceil(n/Math.max(4,W/70)),bw=Math.min(26,(W-2*g)/n*.55),[rx,ry]=pts[c];
+s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.setAttribute('aria-label','Km planejados por semana, de '+k(plan.weeks[0].km)+' até '+k(mx));
+s.innerHTML=`<circle cx="${W*.82}" cy="66" r="44" fill="var(--sun)"/><path fill="var(--hill)" d="${d}"/>`+plan.weeks.map((w,i)=>{const v=kmIn(w.mon),h=v/mx*150;return(v?`<rect x="${x(i)-bw/2}" y="${H-24-h}" width="${bw}" height="${h}" rx="3" fill="#ffd23f"/>`:'')+(i%step===0||i===c?`<text x="${x(i)}" y="${H-7}" text-anchor="middle" fill="#fff">${i===c?'S'+(i+1):i+1}</text>`:'')}).join('')
++`<g transform="translate(${rx} ${ry-58})" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="3" r="7" fill="var(--ink)" stroke="none"/><path stroke="var(--hot)" stroke-width="10" d="M3 17l-4 17"/><path d="M3 17l12 9 9-6M2 17l-12 5-4 10M-1 35l12 7-3 14M-1 35l-7 11-14 2"/></g><text x="${Math.min(W-70,Math.max(70,rx))}" y="${ry-72}" text-anchor="middle" fill="var(--ink)">${k(plan.weeks[c].km)} km nesta semana</text>`}
+function paceChart(){const s=$('pace'),W=s.clientWidth||320,H=230,a=[...runs].sort((x,y)=>x.d.localeCompare(y.d)).slice(-30);s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+if(a.length<2){s.innerHTML=`<path d="M0 190Q${W*.35} 180 ${W*.55} 120T${W} 40" fill="none" stroke="var(--line)" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round"/><text x="0" y="22">Registre duas corridas para ver a linha.</text>`;return}
+const v=a.map(r=>r.s/r.km),lo=Math.min(...v)-10,hi=Math.max(...v)+10,x=i=>52+(W-66)*i/(a.length-1),y=p=>20+(p-lo)/(hi-lo)*170;
+s.innerHTML=[0,.5,1].map(f=>{const p=lo+(hi-lo)*f;return`<path d="M48 ${y(p)}H${W}" stroke="var(--line)"/><text x="0" y="${y(p)+4}">${fmt(p)}</text>`}).join('')+`<path d="M${v.map((p,i)=>x(i)+' '+y(p)).join('L')}" fill="none" stroke="var(--hill)" stroke-width="3"/>`+v.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p)}" r="6" fill="${a[i].tipo==='teste'?'var(--hot)':'var(--hill)'}"><title>${sh(a[i].d)}: ${fmt(p)} por km, ${k(a[i].km)} km</title></circle>`).join('')+`<text x="48" y="222">${sh(a[0].d)}</text><text x="${W}" y="222" text-anchor="end">${sh(a[a.length-1].d)}</text>`}
+function draw(){const p=P(),t=testNow(),z=zonesOf(t.km,t.s),now=hoje();plan=build(p,z);const n=plan.weeks.length,cur=Math.floor(diff(now,p.start)/7),c=Math.max(0,Math.min(n-1,cur));if(sel===null||sel>=n)sel=c;
+const nx=plan.weeks.flatMap(w=>w.items).find(i=>i.date>=now&&!doneOf(i)),dd=nx&&diff(nx.date,now);
+$('next').innerHTML=nx?`<p><b>${dd===0?'Hoje':dd===1?'Amanhã':DIA[nx.d]+', '+sh(nx.date)}</b></p><p class="big">${T[nx.tipo]}, ${k(nx.km)} km</p><p>${nx.txt}</p>`:'<p class="big">Plano concluído</p><p>Ajuste o plano com seus números novos para começar outro ciclo.</p>';
+const last28=runs.filter(r=>r.d>add(now,-28)&&r.d<=now),tk=last28.reduce((a,r)=>a+r.km,0),ts=last28.reduce((a,r)=>a+r.s,0),mon=monday(now),inPlan=cur>=0&&cur<n,pred=t.s*(p.goal/t.km)**1.06;
+$('stats').innerHTML=[[k(kmIn(mon))+(inPlan?' / '+k(plan.weeks[c].km):''),'km nesta semana'],[tk?fmt(ts/tk):'–','pace médio em 4 semanas'],[runs.length?k(Math.max(...runs.map(r=>r.km)))+' km':'–','maior corrida'],[fmt(pred),`previsão hoje para ${k(p.goal)} km, a ${fmt(pred/p.goal)} por km`]].map(([a,b])=>`<div><div class="big">${a}</div><span class="m">${b}</span></div>`).join('');
+const short=plan.maxLong<p.goal*(p.goal>40?.65:.7);$('warn').hidden=!short;$('warn').textContent=short?`Neste plano o maior longão chega a ${k(plan.maxLong)} km, pouco para ${k(p.goal)} km. Use mais semanas ou escolha um objetivo menor primeiro.`:'';
+if(ready)$('note').textContent=!db?'Modo de teste: nada fica salvo ao fechar a página.':prof?'':'Plano de exemplo: 12 km por semana e 5 km em 32:00. Toque em Ajustar plano para usar os seus números.';
+const w=plan.weeks[sel];$('wt').textContent=`Semana ${sel+1} de ${n}: ${k(w.km)} km${w.last?', objetivo':w.cut?', recuperação':''}`;$('prev').disabled=!sel;$('nextw').disabled=sel===n-1;
+$('week').innerHTML=w.items.map(i=>{const r=doneOf(i);return`<div class="w${r?' done':''}"><div><div class="big">${k(i.km)} km</div><span class="m">${DIA[i.d]} ${sh(i.date)}</span></div><div><h3>${T[i.tipo]}</h3><p>${r?`Feito: ${k(r.km)} km a ${fmt(r.s/r.km)} por km.`:i.txt}</p></div>${r?'<b>Concluído</b>':`<div class="acts"><button data-do="${i.date}">Marcar como feito</button></div>`}</div>`}).join('');
+$('zn').textContent=`Calculados com ${k(t.km)} km em ${fmt(t.s)}${t.d?', teste de '+sh(t.d):''}. Registre um teste a cada 4 a 6 semanas para atualizar.`;
+$('zones').innerHTML=[['Leve e longão',z.leve],['Ritmo',z.ritmo],['Tiros',z.tiros]].map(([a,b])=>`<div class="z"><span>${a}</span><i style="width:${z.tiros[0]/((b[0]+b[1])/2)*100}%"></i><b>${pz(b)}</b></div>`).join('');
+const rs=[...runs].sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0));
+$('runs').innerHTML=rs.map(r=>`<div class="r"><div class="big">${k(r.km)} km</div><div><b>${fmt(r.s/r.km)} por km</b> em ${fmt(r.s)}<br><span class="m">${sh(r.d)} · ${esc(T[r.tipo]||'Corrida')}${r.n?' · '+esc(r.n):''}${r.sp?.length?'<br>Parciais: '+r.sp.map(x=>fmt(+x)).join(', '):''}</span></div><div><button class="t" data-ed="${esc(r.id)}">Editar</button><button class="t" data-del="${esc(r.id)}">${armed===r.id?'Confirmar':'Excluir'}</button></div></div>`).join('')||'<p>Nenhuma corrida ainda. Registre a primeira e ela aparece na subida do plano.</p>';
+hill();paceChart()}
+$('l-tipo').innerHTML=Object.entries(T).map(([a,b])=>`<option value="${a}">${b}</option>`).join('');
+const LF=['km','t','d','tipo','e','n'],PF=['base','long','td','tt','goal','days','weeks','start'],err=(f,m)=>$('form-'+f).querySelector('.err').textContent=m;
+const calc=()=>{const a=num($('l-km').value),b=sec($('l-t').value);$('lp').textContent=a>0&&b>0?`Pace: ${fmt(b/a)} por km`:''};
+function openLog(o){for(const f of LF)$('l-'+f).value=o[f]??'';err('log','');$('lt').textContent=edit?'Editar corrida':'Registrar corrida';calc();$('l-gpx').value='';$('d-log').showModal()}
+function openPlan(o){for(const f of PF)$('p-'+f).value=o[f];err('plan','');$('d-plan').showModal()}
+const logNew=it=>{edit=null;split=null;fromGps=false;ref=it?.date||null;openLog({km:it?k(it.km):'',d:it&&it.date<=hoje()?it.date:hoje(),tipo:it?.tipo||'leve',e:it&&it.tipo!=='leve'&&it.tipo!=='longo'?4:2})};
+$('b-log').onclick=()=>{const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));logNew(it)};
+$('b-plan').onclick=()=>{const p=P();openPlan({...p,base:k(p.base),long:k(p.long),td:k(p.td),tt:fmt(p.tt)})};
+$('prev').onclick=()=>{sel--;draw()};$('nextw').onclick=()=>{sel++;draw()};
+document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('form-log').addEventListener('input',calc);
+const path=i=>'data/users/'+uid+'/'+i;
+async function save(f,fn){if(busy)return;if(!ready)return err(f,'Ainda carregando seus dados. Tente de novo em instantes.');busy=true;try{await fn();$('d-'+f).close();draw()}catch(x){console.error(x);err(f,'Não foi possível salvar. Verifique sua conexão e tente de novo.')}finally{busy=false}}
+$('form-log').addEventListener('submit',e=>{e.preventDefault();const km=num($('l-km').value),s=sec($('l-t').value),d=$('l-d').value;
+if(!(km>0&&km<=200))return err('log','Informe a distância em km.');if(!(s>0))return err('log','Informe o tempo como 32:10 ou 1:05:00.');if(s/km<150||s/km>1200)return err('log',`Isso dá ${fmt(s/km)} por km. Confira a distância e o tempo.`);if(!d||d>hoje())return err('log','Escolha uma data até hoje.');
+const old=runs.find(r=>r.id===edit),r={km,s,d,tipo:$('l-tipo').value,e:+$('l-e').value,n:$('l-n').value.trim(),ref:old?old.ref??null:ref,at:old?.at||Date.now(),sp:split||old?.sp||null},id=edit||'r-'+crypto.randomUUID();
+save('log',async()=>{if(db)await db.doc(path(id)).set(r);runs=[...runs.filter(x=>x.id!==id),{...r,id}];if(fromGps)clearG();toast(r.tipo==='teste'?'Teste salvo. Seus paces usam o teste mais recente.':'Corrida salva.')})});
+$('form-plan').addEventListener('submit',e=>{e.preventDefault();const p={base:num($('p-base').value),long:num($('p-long').value),td:num($('p-td').value),tt:sec($('p-tt').value),goal:+$('p-goal').value,days:+$('p-days').value,weeks:Math.round(+$('p-weeks').value),start:$('p-start').value&&monday($('p-start').value)};
+if(!(p.base>=5&&p.base<=200))return err('plan','Km por semana precisa ficar entre 5 e 200.');if(!(p.long>=1&&p.long<=60))return err('plan','Confira a maior corrida recente.');if(!(p.td>=1.5&&p.td<=50))return err('plan','O teste precisa ter de 1,5 a 50 km.');const q=p.tt/p.td;if(!(q>=150&&q<=900))return err('plan','Confira o tempo do teste, por exemplo 32:00.');if(!(p.weeks>=6&&p.weeks<=24)||!p.start)return err('plan','Confira a duração e a data de início.');
+const o=P();p.saved=prof&&o.td===p.td&&o.tt===p.tt?o.saved||'':prof?hoje():'';
+save('plan',async()=>{if(db)await db.doc(path('perfil')).set(p);prof=p;sel=null;toast('Plano atualizado.')})});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-do],[data-ed],[data-del]');if(!b)return;const D=b.dataset;
+if(D.do)return logNew(plan.weeks.flatMap(w=>w.items).find(i=>i.date===D.do));const id=D.ed||D.del,r=runs.find(x=>x.id===id);if(!r)return;
+if(D.ed){edit=id;split=null;fromGps=false;return openLog({...r,km:String(r.km).replace('.',','),t:fmt(r.s)})}
+if(armed!==id){armed=id;draw();document.querySelector(`[data-del="${id}"]`)?.focus();setTimeout(()=>{if(armed===id){armed=null;draw()}},5000);return}
+armed=null;try{if(db)await db.doc(path(id)).delete();runs=runs.filter(x=>x.id!==id);toast('Corrida excluída.')}catch(x){console.error(x);toast('Não foi possível excluir.')}draw()});
+// Arquivo de treino no formato FIT da Garmin
+function fit(it,wk){const te=new TextEncoder(),out=[],put=(v,n)=>{for(let i=0;i<n;i++)out.push(Math.floor(v/2**(8*i))%256)},str=(t,n)=>{const b=[...te.encode(t)].slice(0,n-1);while(b.length<n)b.push(0);out.push(...b)};
+const def=(l,m,f)=>{out.push(0x40|l,0,0);put(m,2);out.push(f.length);f.forEach(x=>out.push(...x))};
+// Campos: [número, bytes, tipo base]
+def(0,0,[[0,1,0],[1,2,0x84],[2,2,0x84],[3,4,0x8c],[4,4,0x86]]);const now=Math.floor(Date.now()/1000)-631065600;out.push(0,5);put(255,2);put(0,2);put(now,4);put(now,4);
+def(1,26,[[4,1,0],[6,2,0x84],[8,24,7]]);out.push(1,1);put(it.st.length,2);str(`S${wk} ${{longo:'Longao',teste:'Prova'}[it.tipo]||T[it.tipo].split(' ').pop()} ${String(it.km).replace('.',',')} km`,24);
+def(2,27,[[254,2,0x84],[1,1,0],[2,4,0x86],[3,1,0],[4,4,0x86],[5,4,0x86],[6,4,0x86],[7,1,0]]);
+it.st.forEach((x,i)=>{out.push(2);put(i,2);const no=4294967295;if(x.rep){out.push(6);put(x.from,4);out.push(2);put(x.rep,4);put(no,4);put(no,4);out.push(0);return}
+const[q,km,pc]=x;out.push(1);put(Math.round(km*1e5),4);out.push(pc?0:2);put(0,4);
+// Folga de 5 s por km para o relógio não apitar a cada oscilação
+const a=pc&&pc.map(Number).sort((m,n)=>m-n);put(pc?Math.round(1e6/(a[1]+5)):no,4);put(pc?Math.round(1e6/(a[0]-5)):no,4);out.push(q)});
+const crc=a=>{let c=0;for(const b of a){c^=b;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0xA001:c>>>1}return c},body=out.splice(0);
+out.push(14,0x20);put(2140,2);put(body.length,4);out.push(0x2e,0x46,0x49,0x54);put(crc(out),2);out.push(...body);put(crc(out),2);return new Uint8Array(out)}
+const anchorSave=async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)};
+const canSave=f=>{save2=f;$('garmin').hidden=$('b-fit').hidden=!f;draw()};
+// ZIP sem compressão
+function zip(fs){const le=(v,n)=>Array.from({length:n},(_,i)=>(v>>>(8*i))&255),out=[],dir=[],d=new Date(),dt=[...le(d.getHours()<<11|d.getMinutes()<<5,2),...le((d.getFullYear()-1980)<<9|(d.getMonth()+1)<<5|d.getDate(),2)];
+for(const[name,data]of fs){let c=-1;for(const b of data){c^=b;for(let i=0;i<8;i++)c=c&1?(c>>>1)^0xEDB88320:c>>>1}c=~c>>>0;const n=[...new TextEncoder().encode(name)],h=[20,0,0,0,0,0,...dt,...le(c,4),...le(data.length,4),...le(data.length,4),...le(n.length,2),0,0];dir.push(80,75,1,2,20,0,...h,...le(0,10),...le(out.length,4),...n);out.push(80,75,3,4,...h,...n,...data)}
+return new Uint8Array([...out,...dir,80,75,5,6,0,0,0,0,...le(fs.length,2),...le(fs.length,2),...le(dir.length,4),...le(out.length,4),0,0])}
+$('b-fit').onclick=async()=>{const w=sel+1,fs=plan.weeks[sel].items.map((it,i)=>[`s${w}-${i+1}-${it.tipo}.fit`,fit(it,w)]);try{await save2({filename:`treinos-garmin-semana-${w}.zip`,data:new Blob([zip(fs)],{type:'application/zip'})})}catch(x){console.error(x);if(x?.code!=='declined')toast(x?.code==='host_unavailable'?'Este app não baixa arquivos. Abra a página em um navegador.':'Não foi possível baixar. Tente de novo em um computador.')}};
+// Distância em metros entre dois pontos
+const hav=(a,b)=>{const R=Math.PI/180,x=Math.sin((b.la-a.la)*R/2)**2+Math.cos(a.la*R)*Math.cos(b.la*R)*Math.sin((b.lo-a.lo)*R/2)**2;return 12742000*Math.asin(Math.min(1,Math.sqrt(x)))};
+// Soma um trecho e fecha as parciais de cada km (tempos em segundos)
+function advance(g,d,t0,t1){const a=g.m;g.m+=d;while(g.m>=(g.sp.length+1)*1000){const at=t0+(t1-t0)*((g.sp.length+1)*1000-a)/d;g.sp.push(Math.round(at-g.lk));g.lk=at;g.onKm?.()}}
+$('l-gpx').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;err('log','');try{
+const x=new DOMParser().parseFromString(await f.text(),'application/xml'),pts=[...x.getElementsByTagNameNS('*','trkpt')].map(n=>({la:+n.getAttribute('lat'),lo:+n.getAttribute('lon'),t:Date.parse(n.getElementsByTagNameNS('*','time')[0]?.textContent)/1000})).filter(q=>isFinite(q.la)&&isFinite(q.lo)&&isFinite(q.t));
+if(pts.length<2)throw 0;const g={m:0,sp:[],lk:0};let t=0,l=pts[0];for(const q of pts.slice(1)){const d=hav(l,q),dt=q.t-l.t;if(dt<=0||(d<3&&dt<10))continue;if(d/dt<.5&&dt>=10){l=q;continue}advance(g,d,t,t+dt);t+=dt;l=q}
+if(g.m<100)throw 0;$('l-km').value=(g.m/1000).toFixed(2).replace('.',',');$('l-t').value=fmt(t);$('l-d').value=iso(new Date(pts[0].t*1000));split=g.sp;calc()}catch(z){e.target.value='';err('log','Não encontrei um trajeto com horários neste arquivo. Exporte a corrida como GPX.')}});
+// Gravação por GPS. G.ms guarda o tempo já corrido; on marca o início do trecho atual
+let G=null,watch=null,tick=null,lock=null,last=null,bad=0,armX=false;
+const newG=()=>({m:0,ms:0,on:null,sp:[],lk:0,path:[]}),el=()=>G.ms+(G.on?Date.now()-G.on:0);
+const saveG=()=>{try{ls.set('corrida-gps',{m:G.m,ms:el(),sp:G.sp,lk:G.lk,path:G.path})}catch{}};
+function clearG(){G=null;try{localStorage.removeItem('corrida-gps')}catch{}gpsLabel()}
+const gpsLabel=()=>$('b-gps').textContent=G?.ms?'Voltar à corrida em andamento':'Iniciar corrida com GPS';
+const say=t=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';speechSynthesis.speak(u)}catch{}};
+const spoken=s=>`${Math.floor(Math.round(s)/60)} minutos e ${Math.round(s)%60} segundos`;
+async function awake(){try{if(G?.on&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(SA)awake()});
+function gdraw(){if(!G)return;const t=el()/1000,km=G.m/1000;$('g-km').textContent=km.toFixed(2).replace('.',',');$('g-t').textContent=fmt(t);$('g-p').textContent=km>=.05?fmt(t/km):'–';
+const rc=(G.rc||[]).filter(x=>t-x[0]<=30),dd=rc.length>1?rc.at(-1)[1]-rc[0][1]:0;$('g-a').textContent=G.on&&dd>20&&t-rc.at(-1)[0]<10?fmt((rc.at(-1)[0]-rc[0][0])/dd*1000):'–';
+$('g-sp').textContent=G.sp.length?'Parciais: '+G.sp.map(x=>fmt(x)).join(', '):'';$('g-go').textContent=G.on?'Pausar':G.ms?'Continuar':'Começar';$('g-end').disabled=!G.ms&&!G.on;
+const q=G.path.filter(Boolean);if(q.length>1){const c=Math.cos(q[0][0]*Math.PI/180),X=q.map(a=>a[1]*c),Y=q.map(a=>-a[0]),x0=Math.min(...X),y0=Math.min(...Y),w=Math.max(...X)-x0,h=Math.max(...Y)-y0,z=Math.min(276/(w||1e-9),106/(h||1e-9)),f=a=>((a[1]*c-x0)*z+(300-w*z)/2).toFixed(1)+' '+((-a[0]-y0)*z+(130-h*z)/2).toFixed(1);
+let pen='M';const d=G.path.map(a=>{if(!a){pen='M';return''}const o=pen+f(a);pen='L';return o}).join(''),[cx,cy]=f(q.at(-1)).split(' ');$('g-map').innerHTML=`<path d="${d}" fill="none" stroke="var(--hill)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="var(--hot)"/>`}else $('g-map').innerHTML=''}
+function fix(o){const c=o.coords,p={la:c.latitude,lo:c.longitude,t:o.timestamp/1000},t=el()/1000;if(c.accuracy>30){$('g-s').textContent=`Sinal fraco (precisão de ${Math.round(c.accuracy)} m). Procure céu aberto.`;return}
+$('g-s').textContent=G.on?'Gravando':'Sinal de GPS pronto';if(!G.on)return;if(!last){last={...p,e:t};G.path.push([p.la,p.lo]);return}
+const d=hav(last,p),dt=p.t-last.t;if(dt<=0||d<5)return;
+// Acima de 8 m/s é salto do sinal; após três seguidos, recomeça do ponto novo sem somar distância
+if(d/dt>8){if(++bad>=3){bad=0;last={...p,e:t};G.path.push(null,[p.la,p.lo])}return}
+bad=0;G.onKm=()=>say(`${G.sp.length} ${G.sp.length>1?'quilômetros':'quilômetro'}. Último em ${spoken(G.sp.at(-1))}.`);advance(G,d,last.e,t);last={...p,e:t};G.path.push([p.la,p.lo]);(G.rc||=[]).push([t,G.m]);G.rc=G.rc.slice(-40);saveG();gdraw()}
+function listen(){if(watch!==null)return;if(!navigator.geolocation){$('g-s').textContent='Este navegador não tem GPS.';return}if(!isSecureContext){$('g-s').textContent='O GPS só funciona com o app aberto por um endereço https.';return}
+$('g-s').textContent='Procurando sinal de GPS…';watch=navigator.geolocation.watchPosition(fix,e=>{$('g-s').textContent=e.code===1?'Localização bloqueada. Permita o acesso nas configurações do navegador e abra de novo.':'Sem sinal de GPS. Procure céu aberto.';if(e.code===1)deaf()},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function deaf(){if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null}
+function pause(){if(G?.on){G.ms=el();G.on=null}last=null;if(G?.path.length&&G.path.at(-1))G.path.push(null);if(G)G.rc=[];clearInterval(tick);lock?.release().catch(()=>{});lock=null;if(G?.ms)saveG()}
+function openG(){G||=newG();armX=false;$('g-x').textContent=G.ms?'Descartar':'Fechar';const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));$('g-treino').textContent=it?`Treino de hoje: ${T[it.tipo]}, ${k(it.km)} km. ${it.txt}`:'Sem treino marcado para hoje.';if(!$('d-gps').open)$('d-gps').showModal();gdraw();listen()}
+$('b-gps').hidden=!SA;if(SA)$('b-log').classList.remove('go');
+$('b-gps').onclick=openG;
+$('g-go').onclick=()=>{if(G.on)pause();else{if(watch===null){listen();if(watch===null)return}say(G.ms?'Continuando':'Corrida iniciada');G.on=Date.now();last=null;tick=setInterval(()=>{gdraw();if(Date.now()%5000<1000)saveG()},1000);awake();$('g-x').textContent='Descartar'}armX=false;gdraw()};
+$('g-end').onclick=()=>{pause();deaf();$('d-gps').close();const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));logNew(it);split=G.sp;fromGps=true;$('l-km').value=(G.m/1000).toFixed(2).replace('.',',');$('l-t').value=fmt(G.ms/1000);calc();gpsLabel()};
+$('g-x').onclick=()=>{if((G.ms||G.on)&&!armX){armX=true;$('g-x').textContent='Confirmar descarte';return}pause();deaf();clearG();$('d-gps').close()};
+$('d-gps').addEventListener('cancel',e=>e.preventDefault());
+if(SA){const o=ls.get('corrida-gps');if(o){G={...newG(),...o,on:null};gpsLabel()}
+for(const[a,h]of[['manifest','manifest.webmanifest'],['apple-touch-icon','icon.png']]){const l=document.createElement('link');l.rel=a;l.href=h;document.head.append(l)}navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+const ro=new ResizeObserver(()=>{if(plan){hill();paceChart()}});ro.observe(document.body);
+const hot=window.claude?.hot,grab=(a,f)=>Object.fromEntries(f.map(i=>[i,$(a+i).value]));
+hot?.snapshot(()=>({sel,log:$('d-log').open?{edit,ref,split,v:grab('l-',LF)}:null,plan:$('d-plan').open?grab('p-',PF):null}));
+const boot=d=>{sel=d?.sel??null;draw();if(d?.log){edit=d.log.edit;ref=d.log.ref;split=d.log.split;openLog(d.log.v)}else if(d?.plan)openPlan(d.plan)};
+if(SA)canSave(anchorSave);else draw();if(hot?.ready)hot.ready(boot);else if(hot?.data)boot(hot.data);
+(async()=>{const use=n=>window.claude?.use?claude.use(n).catch(()=>null):null;const slow=setTimeout(()=>{if(!ready)$('note').textContent='Está demorando mais que o normal. Verifique sua conexão e recarregue a página.'},10000);
+// Fora do Claude, os dados ficam no aparelho, com a mesma interface do banco
+const local={doc:p=>({async set(v){const o=ls.get('corrida-dados')||{};o[p.split('/').pop()]=v;ls.set('corrida-dados',o)},async delete(){const o=ls.get('corrida-dados')||{};delete o[p.split('/').pop()];ls.set('corrida-dados',o)}}),collection:()=>({onSnapshot(f){const o=ls.get('corrida-dados')||{};f({docs:Object.entries(o).map(([id,v])=>({id,data:()=>v}))})}})};
+if(!SA)use('downloads')?.then(d=>d&&canSave(o=>d.save(o)));
+const[a,u]=SA?[local,{id:async()=>'eu'}]:await Promise.all([use('db'),use('user')]);uid=u?await u.id().catch(()=>null):null;if(!a||!uid){clearTimeout(slow);ready=true;return draw()}db=a;
+db.collection('data/users/'+uid).onSnapshot(s=>{if(!s.docs.length&&s.metadata?.fromCache)return;clearTimeout(slow);const all=s.docs.map(x=>({...x.data(),id:x.id})),first=!ready;prof=all.find(x=>x.id==='perfil')||null;runs=all.filter(x=>x.id.startsWith('r-'));ready=true;if(first&&!hot?.data?.sel)sel=null;draw()},x=>{console.error(x);clearTimeout(slow);$('note').textContent='Não foi possível carregar seus dados. Recarregue a página.'})})();
+}</script></body></html>
