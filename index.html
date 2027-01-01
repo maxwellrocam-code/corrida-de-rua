@@ -41,6 +41,7 @@ button:disabled{opacity:.45;cursor:default}
 #warn{margin-top:12px;border-radius:8px;background:var(--tint);padding:12px 14px}
 dialog{width:min(520px,calc(100% - 24px));max-height:92dvh;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:22px}
 dialog::backdrop{background:#0009}
+input[type=date]{-webkit-appearance:none;appearance:none;max-width:100%;text-align:left}input::-webkit-date-and-time-value{text-align:left;margin:0}
 label{display:block;font-weight:600;margin-top:12px}
 input,select{width:100%;border:1px solid var(--line);background:var(--bg);padding:8px 11px}
 .f{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
@@ -258,7 +259,11 @@ $('g-end').onclick=()=>{pause();deaf();$('d-gps').close();const it=plan.weeks.fl
 $('g-x').onclick=()=>{if((G.ms||G.on)&&!armX){armX=true;$('g-x').textContent='Confirmar descarte';return}pause();deaf();clearG();$('d-gps').close()};
 $('d-gps').addEventListener('cancel',e=>e.preventDefault());
 if(SA){const o=ls.get('corrida-gps');if(o){G={...newG(),...o,on:null};gpsLabel()}
-for(const[a,h]of[['manifest','manifest.webmanifest'],['apple-touch-icon','icon.png']]){const l=document.createElement('link');l.rel=a;l.href=h;document.head.append(l)}navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+for(const[a,h]of[['manifest','manifest.webmanifest'],['apple-touch-icon','icon.png']]){const l=document.createElement('link');l.rel=a;l.href=h;document.head.append(l)}
+// Versão nova: recarrega sozinho, menos com corrida gravando ou formulário aberto
+const sw=navigator.serviceWorker;if(sw){const had=!!sw.controller;let nova=false;const troca=()=>{if(nova&&!G?.on&&!document.querySelector('dialog[open]'))location.reload()};sw.addEventListener('controllerchange',()=>{if(had){nova=true;troca()}});
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',()=>setTimeout(troca,1500));
+sw.register('sw.js').then(g=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)g.update().catch(()=>{})})).catch(()=>{})}}
 const ro=new ResizeObserver(()=>{if(plan){hill();paceChart()}});ro.observe(document.body);
 const hot=window.claude?.hot,grab=(a,f)=>Object.fromEntries(f.map(i=>[i,$(a+i).value]));
 hot?.snapshot(()=>({sel,log:$('d-log').open?{edit,ref,split,v:grab('l-',LF)}:null,plan:$('d-plan').open?grab('p-',PF):null}));
