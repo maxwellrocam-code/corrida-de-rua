@@ -69,7 +69,7 @@ details{border-top:1px solid var(--line);padding-top:8px}summary{cursor:pointer;
 <div><label for="p-td">Último teste (km)</label><input id="p-td" inputmode="decimal" required></div><div><label for="p-tt">Tempo do teste</label><input id="p-tt" placeholder="32:00" required></div>
 <div><label for="p-goal">Objetivo</label><select id="p-goal"><option value="5">5 km</option><option value="10">10 km</option><option value="21.1">Meia maratona</option><option value="42.2">Maratona</option></select></div><div><label for="p-days">Treinos por semana</label><select id="p-days"><option>3</option><option>4</option><option>5</option></select></div>
 <div><label for="p-weeks">Duração (semanas)</label><input id="p-weeks" type="number" min="6" max="24" required></div><div><label for="p-start">Começa na semana de</label><input id="p-start" type="date" required></div></div>
-<p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar plano</button></div></form></dialog>
+<label for="p-warm">Aquecimento nos treinos fortes (km, opcional)</label><input id="p-warm" inputmode="decimal" placeholder="Automático"><p class="err" role="alert"></p><div class="row"><button type="button" class="x">Cancelar</button><button class="go">Salvar plano</button></div></form></dialog>
 <dialog id="d-gps" aria-labelledby="gt"><h2 id="gt">Corrida com GPS</h2><p class="m" id="g-treino"></p>
 <div id="g-alvo"><label for="g-tg">Pace alvo</label><select id="g-tg"><option value="treino">Treino de hoje, etapa por etapa</option><option value="leve">Corrida leve</option><option value="ritmo">Ritmo forte</option><option value="meu">Escolher o meu pace</option><option value="off">Sem alvo</option></select><div id="g-mb" hidden><label for="g-mp">Meu pace por km</label><input id="g-mp" placeholder="6:00" maxlength="5"></div></div>
 <label class="ck"><input id="g-voz" type="checkbox" checked>Avisar por voz quando eu sair do pace</label><div id="g-km" class="big">0,00</div><p class="m">km</p>
@@ -92,14 +92,18 @@ const paceAt=(vd,f)=>{const c=-4.6-vd*f,v=(-.182258+Math.sqrt(.182258**2-4*.0001
 const zonesOf=(km,s)=>{const v=vdot(km,s);return{leve:[paceAt(v,.72),paceAt(v,.62)],ritmo:[paceAt(v,.88),paceAt(v,.84)],tiros:[paceAt(v,1),paceAt(v,.96)]}};
 const pz=z=>fmt(z[0])+' a '+fmt(z[1]);
 function build(p,z){const cap={5:40,10:55,21.1:70,42.2:90}[p.goal],lcap={5:12,10:18,21.1:20,42.2:32}[p.goal],share=p.days===3?.45:p.days===4?.38:.33;let peak=p.base,lp=p.long,maxLong=0;const out=[];
-for(let w=0;w<p.weeks;w++){const last=w===p.weeks-1,pre=w===p.weeks-2&&p.goal>20,cut=w%4===3;let km;
+for(let w=0;w<p.weeks;w++){const last=w===p.weeks-1,pre=w===p.weeks-2&&p.goal>=10,cut=w%4===3;let km;
 if(last)km=peak*.55;else if(pre)km=peak*.75;else if(cut)km=peak*.8;else{if(w)peak=Math.min(Math.max(cap,p.base),peak*1.08);km=peak}
 let lg=Math.max(2,half(Math.min(km*share,lcap,lp*1.1)));if(!last){if(!cut&&!pre)lp=Math.max(lp,lg);maxLong=Math.max(maxLong,lg)}
-const rest=last?km:Math.max(2,km-lg),mon=add(p.start,w*7),items=[],slots={3:[1,3],4:[1,3,5],5:[1,2,3,5]}[p.days],two=p.days===5&&p.base>=30;
-const q=Math.max(2,half(Math.min(rest/(p.days-1)*1.15,12))),nq=two?2:1,e=Math.max(2,half((rest-q*nq)/(slots.length-nq)));
-slots.forEach((d,i)=>{const it={date:add(mon,d),d},isQ=i===0||(two&&d===3);if(!isQ)Object.assign(it,{tipo:'leve',km:e,st:[[0,e,z.leve]],txt:`Solto, a ${pz(z.leve)} por km. Você deve conseguir conversar.`});
-else if((w+(i?1:0))%2===0){const m=[400,800,1000][Math.min(2,Math.floor(w/p.weeks*3))]*(q<4?.5:1),rec=m<500?200:400,n=Math.max(2,Math.round(q*550/(m+rec))),warm=Math.max(.3,(q-n*(m+rec)/1000)/2);Object.assign(it,{tipo:'tiros',km:q,st:[[2,warm],[0,m/1000,z.tiros],[1,rec/1000],{rep:n,from:1},[3,warm]],txt:`${n} × ${m} m a ${pz(z.tiros)} por km, com ${rec} m de trote entre eles. Aqueça e solte ${k(warm)} km cada.`})}
-else{const t=half(q*.5);Object.assign(it,{tipo:'ritmo',km:q,st:[[2,(q-t)/2],[0,t,z.ritmo],[3,(q-t)/2]],txt:`${k(t)} km a ${pz(z.ritmo)} por km, forte e controlado. Aqueça e solte ${k((q-t)/2)} km cada.`})}items.push(it)});
+const rest=last?Math.max(5,Math.min(peak*.3,16)):Math.max(2,km-lg),mon=add(p.start,w*7),items=[],slots={3:[1,3],4:[1,3,5],5:[1,2,3,5]}[p.days],two=p.days===5&&p.base>=30;
+const q=Math.max(2,half(Math.min(rest/(p.days-1)*1.15,12))),nq=two?2:1,isF=i=>i===0||(two&&slots[i]===3);
+// Treinos fortes primeiro: com aquecimento fixo eles definem quanto km sobra para os dias leves
+const ends=main=>{const x=Math.max(.3,(q-main)/2);return p.warm?[p.warm,Math.min(1,p.warm)]:[x,x]},wc=(a,c)=>a===c?`Aqueça e solte ${k(a)} km cada.`:`Aqueça ${k(a)} km e solte ${k(c)} km.`;
+const forte=slots.map((_,i)=>{if(!isF(i))return null;if((w+(i?1:0))%2===0){const m=[400,800,1000][Math.min(2,Math.floor(w/p.weeks*3))]*(q<4?.5:1),rec=m<500?200:400,n=Math.max(2,Math.round(q*550/(m+rec))),main=n*(m+rec)/1000,[a,c]=ends(main);return{tipo:'tiros',km:p.warm?a+main+c:q,st:[[2,a],[0,m/1000,z.tiros],[1,rec/1000],{rep:n,from:1},[3,c]],txt:`${n} × ${m} m a ${pz(z.tiros)} por km, com ${rec} m de trote entre eles. ${wc(a,c)}`}}
+const t=half(q*.5),[a,c]=ends(t);return{tipo:'ritmo',km:p.warm?a+t+c:q,st:[[2,a],[0,t,z.ritmo],[3,c]],txt:`${k(t)} km a ${pz(z.ritmo)} por km, forte e controlado. ${wc(a,c)}`}});
+const e=Math.max(2,half((rest-forte.reduce((a,x)=>a+(x?.km||0),0))/(slots.length-nq)));
+slots.forEach((d,i)=>{const it={date:add(mon,d),d};if(!forte[i])Object.assign(it,{tipo:'leve',km:e,st:[[0,e,z.leve]],txt:`Solto, a ${pz(z.leve)} por km. Você deve conseguir conversar.`});
+else Object.assign(it,forte[i]);items.push(it)});
 items.push(last?{date:add(mon,6),d:6,tipo:'teste',km:p.goal,st:[[0,p.goal]],txt:'Dia do objetivo. Comece um pouco mais lento e acelere na segunda metade.'}:{date:add(mon,6),d:6,tipo:'longo',km:lg,st:[[0,lg,z.leve]],txt:`Constante, a ${pz(z.leve)} por km. Termine com fôlego sobrando.`});
 out.push({mon,cut:cut||pre||last,last,items,km:items.reduce((a,x)=>a+x.km,0)})}return{weeks:out,maxLong}}
 const EX={base:12,long:5,td:5,tt:1920,goal:10,days:3,weeks:12,start:monday(hoje())};
@@ -134,13 +138,13 @@ const rs=[...runs].sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0));
 $('runs').innerHTML=rs.map(r=>`<div class="r"><div class="big">${k(r.km)} km</div><div><b>${fmt(r.s/r.km)} por km</b> em ${fmt(r.s)}<br><span class="m">${sh(r.d)} · ${esc(T[r.tipo]||'Corrida')}${r.n?' · '+esc(r.n):''}${r.sp?.length?'<br>Parciais: '+r.sp.map(x=>fmt(+x)).join(', '):''}</span></div><div><button class="t" data-ed="${esc(r.id)}">Editar</button><button class="t" data-del="${esc(r.id)}">${armed===r.id?'Confirmar':'Excluir'}</button></div></div>`).join('')||'<p>Nenhuma corrida ainda. Registre a primeira e ela aparece na subida do plano.</p>';
 hill();paceChart()}
 $('l-tipo').innerHTML=Object.entries(T).map(([a,b])=>`<option value="${a}">${b}</option>`).join('');
-const LF=['km','t','d','tipo','e','n'],PF=['base','long','td','tt','goal','days','weeks','start'],err=(f,m)=>$('form-'+f).querySelector('.err').textContent=m;
+const LF=['km','t','d','tipo','e','n'],PF=['base','long','td','tt','goal','days','weeks','start','warm'],err=(f,m)=>$('form-'+f).querySelector('.err').textContent=m;
 const calc=()=>{const a=num($('l-km').value),b=sec($('l-t').value);$('lp').textContent=a>0&&b>0?`Pace: ${fmt(b/a)} por km`:''};
 function openLog(o){for(const f of LF)$('l-'+f).value=o[f]??'';err('log','');$('lt').textContent=edit?'Editar corrida':'Registrar corrida';calc();$('l-gpx').value='';$('d-log').showModal()}
-function openPlan(o){for(const f of PF)$('p-'+f).value=o[f];err('plan','');$('d-plan').showModal()}
+function openPlan(o){for(const f of PF)$('p-'+f).value=o[f]??'';err('plan','');$('d-plan').showModal()}
 const logNew=it=>{edit=null;split=null;fromGps=false;ref=it?.date||null;openLog({km:it?k(it.km):'',d:it&&it.date<=hoje()?it.date:hoje(),tipo:it?.tipo||'leve',e:it&&it.tipo!=='leve'&&it.tipo!=='longo'?4:2})};
 $('b-log').onclick=()=>{const it=plan.weeks.flatMap(w=>w.items).find(i=>i.date===hoje()&&!doneOf(i));logNew(it)};
-$('b-plan').onclick=()=>{const p=P();openPlan({...p,base:k(p.base),long:k(p.long),td:k(p.td),tt:fmt(p.tt)})};
+$('b-plan').onclick=()=>{const p=P();openPlan({...p,base:k(p.base),long:k(p.long),td:k(p.td),tt:fmt(p.tt),warm:p.warm?k(p.warm):''})};
 $('prev').onclick=()=>{sel--;draw()};$('nextw').onclick=()=>{sel++;draw()};
 document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('form-log').addEventListener('input',calc);
@@ -150,7 +154,8 @@ $('form-log').addEventListener('submit',e=>{e.preventDefault();const km=num($('l
 if(!(km>0&&km<=200))return err('log','Informe a distância em km.');if(!(s>0))return err('log','Informe o tempo como 32:10 ou 1:05:00.');if(s/km<150||s/km>1200)return err('log',`Isso dá ${fmt(s/km)} por km. Confira a distância e o tempo.`);if(!d||d>hoje())return err('log','Escolha uma data até hoje.');
 const old=runs.find(r=>r.id===edit),r={km,s,d,tipo:$('l-tipo').value,e:+$('l-e').value,n:$('l-n').value.trim(),ref:old?old.ref??null:ref,at:old?.at||Date.now(),sp:split||old?.sp||null},id=edit||'r-'+crypto.randomUUID();
 save('log',async()=>{if(db)await db.doc(path(id)).set(r);runs=[...runs.filter(x=>x.id!==id),{...r,id}];if(fromGps)clearG();toast(r.tipo==='teste'?'Teste salvo. Seus paces usam o teste mais recente.':'Corrida salva.')})});
-$('form-plan').addEventListener('submit',e=>{e.preventDefault();const p={base:num($('p-base').value),long:num($('p-long').value),td:num($('p-td').value),tt:sec($('p-tt').value),goal:+$('p-goal').value,days:+$('p-days').value,weeks:Math.round(+$('p-weeks').value),start:$('p-start').value&&monday($('p-start').value)};
+$('form-plan').addEventListener('submit',e=>{e.preventDefault();const p={base:num($('p-base').value),long:num($('p-long').value),td:num($('p-td').value),tt:sec($('p-tt').value),goal:+$('p-goal').value,days:+$('p-days').value,weeks:Math.round(+$('p-weeks').value),start:$('p-start').value&&monday($('p-start').value),warm:$('p-warm').value.trim()?num($('p-warm').value):null};
+if(p.warm!==null&&!(p.warm>=.3&&p.warm<=5))return err('plan','O aquecimento precisa ter de 0,3 a 5 km, ou ficar vazio.');
 if(!(p.base>=5&&p.base<=200))return err('plan','Km por semana precisa ficar entre 5 e 200.');if(!(p.long>=1&&p.long<=60))return err('plan','Confira a maior corrida recente.');if(!(p.td>=1.5&&p.td<=50))return err('plan','O teste precisa ter de 1,5 a 50 km.');const q=p.tt/p.td;if(!(q>=150&&q<=900))return err('plan','Confira o tempo do teste, por exemplo 32:00.');if(!(p.weeks>=6&&p.weeks<=24)||!p.start)return err('plan','Confira a duração e a data de início.');
 const o=P();p.saved=prof&&o.td===p.td&&o.tt===p.tt?o.saved||'':prof?hoje():'';
 save('plan',async()=>{if(db)await db.doc(path('perfil')).set(p);prof=p;sel=null;toast('Plano atualizado.')})});
